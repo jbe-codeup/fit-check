@@ -8,13 +8,13 @@ Senior iOS engineer with 8 years shipping consumer iPhone apps in Swift. I care 
 
 ## Experience
 
-### Trailmark Outdoors (fictional), Senior iOS Engineer, 2020 to present
+### Example Outdoors Co. (fictional), Senior iOS Engineer, 2020 to present
 - Lead iOS engineer on a hiking app with about 1.2 million monthly users, built in Swift with SwiftUI and UIKit.
 - Rebuilt offline trail maps on Core Data with background sync.
 - Cut cold launch time from 3.1 seconds to 1.2 seconds using Instruments.
 - Own App Store releases: a two-week release train, phased rollouts and TestFlight betas.
 
-### Pocket Recipes (fictional), iOS Engineer, 2016 to 2020
+### Placeholder Recipes (fictional), iOS Engineer, 2016 to 2020
 - Built the recipe reader and shopping list in Objective-C, then migrated both screens to Swift.
 - Added XCTest unit tests and XCUITest smoke tests that run on every pull request.
 

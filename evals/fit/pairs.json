@@ -1,11 +1,11 @@
 {
   "name": "fitcheck-fit-verdicts",
-  "version": 1,
+  "version": 2,
   "description": "Labelled job and candidate pairs for fitcheck. Each pair is one recruiter interview; the label is the verdict a careful human screener would give from the candidate's notes. All candidates and jobs are fictional.",
   "candidates": {
     "sample-candidate": "sample_notes",
-    "jordan-lee": "evals/fit/candidates/jordan-lee",
-    "casey-nguyen": "evals/fit/candidates/casey-nguyen"
+    "jordan-sample": "evals/fit/candidates/jordan-sample",
+    "casey-example": "evals/fit/candidates/casey-example"
   },
   "jobs_file": "evals/fit/jobs.json",
   "pairs": [
@@ -90,120 +90,120 @@
       "borderline": true
     },
     {
-      "id": "jordan-lee--senior-ios",
-      "candidate": "jordan-lee",
+      "id": "jordan-sample--senior-ios",
+      "candidate": "jordan-sample",
       "job": "senior-ios",
       "verdict": "Fit",
       "rationale": "Ships in Swift with SwiftUI and UIKit, built on Core Data and profiled launch with Instruments.",
       "borderline": false
     },
     {
-      "id": "jordan-lee--staff-ios-performance",
-      "candidate": "jordan-lee",
+      "id": "jordan-sample--staff-ios-performance",
+      "candidate": "jordan-sample",
       "job": "staff-ios-performance",
       "verdict": "Fit",
       "rationale": "Launch time 3.1s to 1.2s with Instruments, offline maps on Core Data, App Store release owner, mentored two engineers.",
       "borderline": false
     },
     {
-      "id": "jordan-lee--android-engineer",
-      "candidate": "jordan-lee",
+      "id": "jordan-sample--android-engineer",
+      "candidate": "jordan-sample",
       "job": "android-engineer",
       "verdict": "Not a fit",
       "rationale": "Read and reviewed Kotlin while pairing, but never shipped an Android app, Compose screens or Play releases.",
       "borderline": true
     },
     {
-      "id": "jordan-lee--mobile-eng-manager",
-      "candidate": "jordan-lee",
+      "id": "jordan-sample--mobile-eng-manager",
+      "candidate": "jordan-sample",
       "job": "mobile-eng-manager",
       "verdict": "Not a fit",
       "rationale": "Mentored juniors but was never a people manager, hiring lead or performance reviewer.",
       "borderline": true
     },
     {
-      "id": "jordan-lee--principal-backend-go",
-      "candidate": "jordan-lee",
+      "id": "jordan-sample--principal-backend-go",
+      "candidate": "jordan-sample",
       "job": "principal-backend-go",
       "verdict": "Not a fit",
       "rationale": "A mobile engineer with no Go, AWS backend services or backend migrations.",
       "borderline": false
     },
     {
-      "id": "jordan-lee--frontend-react",
-      "candidate": "jordan-lee",
+      "id": "jordan-sample--frontend-react",
+      "candidate": "jordan-sample",
       "job": "frontend-react",
       "verdict": "Not a fit",
       "rationale": "No React, web design system or web accessibility work.",
       "borderline": false
     },
     {
-      "id": "jordan-lee--senior-data-engineer",
-      "candidate": "jordan-lee",
+      "id": "jordan-sample--senior-data-engineer",
+      "candidate": "jordan-sample",
       "job": "senior-data-engineer",
       "verdict": "Not a fit",
       "rationale": "No Kafka, Spark, Airflow, dbt or warehouse work.",
       "borderline": false
     },
     {
-      "id": "jordan-lee--ai-tooling-engineer",
-      "candidate": "jordan-lee",
+      "id": "jordan-sample--ai-tooling-engineer",
+      "candidate": "jordan-sample",
       "job": "ai-tooling-engineer",
       "verdict": "Not a fit",
       "rationale": "No RAG, MCP or LLM eval work.",
       "borderline": false
     },
     {
-      "id": "casey-nguyen--senior-data-engineer",
-      "candidate": "casey-nguyen",
+      "id": "casey-example--senior-data-engineer",
+      "candidate": "casey-example",
       "job": "senior-data-engineer",
       "verdict": "Fit",
       "rationale": "Kafka and Spark streaming, 180 Airflow DAGs, dbt on Snowflake and dbt data quality tests.",
       "borderline": false
     },
     {
-      "id": "casey-nguyen--data-platform-aws",
-      "candidate": "casey-nguyen",
+      "id": "casey-example--data-platform-aws",
+      "candidate": "casey-example",
       "job": "data-platform-aws",
       "verdict": "Fit",
       "rationale": "Spark on EMR, Kafka and Kinesis, Terraform for EMR, S3 and IAM, and Python throughout.",
       "borderline": false
     },
     {
-      "id": "casey-nguyen--analytics-engineer",
-      "candidate": "casey-nguyen",
+      "id": "casey-example--analytics-engineer",
+      "candidate": "casey-example",
       "job": "analytics-engineer",
       "verdict": "Fit",
       "rationale": "Incremental dbt models with tests on Snowflake, Looker dashboards and a SQL and dbt course for analysts.",
       "borderline": false
     },
     {
-      "id": "casey-nguyen--backend-python-payments",
-      "candidate": "casey-nguyen",
+      "id": "casey-example--backend-python-payments",
+      "candidate": "casey-example",
       "job": "backend-python-payments",
       "verdict": "Not a fit",
       "rationale": "Python and SQL, but pipelines rather than FastAPI services, and no payments or reconciliation.",
       "borderline": true
     },
     {
-      "id": "casey-nguyen--ml-engineer",
-      "candidate": "casey-nguyen",
+      "id": "casey-example--ml-engineer",
+      "candidate": "casey-example",
       "job": "ml-engineer",
       "verdict": "Not a fit",
       "rationale": "Builds the pipelines features would come from, but no model training, serving or experiment tracking.",
       "borderline": true
     },
     {
-      "id": "casey-nguyen--principal-backend-go",
-      "candidate": "casey-nguyen",
+      "id": "casey-example--principal-backend-go",
+      "candidate": "casey-example",
       "job": "principal-backend-go",
       "verdict": "Not a fit",
       "rationale": "Python data pipelines on AWS, but no Go, backend services or service reliability work.",
       "borderline": true
     },
     {
-      "id": "casey-nguyen--senior-ios",
-      "candidate": "casey-nguyen",
+      "id": "casey-example--senior-ios",
+      "candidate": "casey-example",
       "job": "senior-ios",
       "verdict": "Not a fit",
       "rationale": "No iOS, Swift or mobile work.",

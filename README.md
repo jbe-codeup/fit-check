@@ -121,7 +121,7 @@ Current result: **22/22**. To score your own notes, keep your own eval file next
 
 The retrieval evals above check single answers. These check the whole pipeline: does the recruiter agent reach the right verdict, and is every answer it relied on grounded in the candidate's notes?
 
-**The dataset** is `evals/fit/pairs.json`: 25 job and candidate pairs, each labelled Fit or Not a fit with a one-line rationale. 9 are Fit, 16 are Not a fit, and 9 are marked borderline (for example a backend engineer with Terraform and CI/CD but no Kubernetes, applying to a Kubernetes platform role). There are three fictional candidates: the demo candidate (`sample_notes/`), plus Jordan Lee, an iOS engineer, and Casey Nguyen, a data engineer, in `evals/fit/candidates/`. The 14 sample jobs are in `evals/fit/jobs.json`. Bump `version` in `pairs.json` when you change labels.
+**The dataset** is `evals/fit/pairs.json`: 25 job and candidate pairs, each labelled Fit or Not a fit with a one-line rationale. 9 are Fit, 16 are Not a fit, and 9 are marked borderline (for example a backend engineer with Terraform and CI/CD but no Kubernetes, applying to a Kubernetes platform role). There are three fictional candidates: the demo candidate (`sample_notes/`), plus Jordan Sample, an iOS engineer, and Casey Example, a data engineer, in `evals/fit/candidates/`. The 14 sample jobs are in `evals/fit/jobs.json`. Bump `version` in `pairs.json` when you change labels.
 
 **What each run measures**
 

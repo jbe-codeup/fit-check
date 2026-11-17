@@ -8,7 +8,7 @@ Senior data engineer with 7 years building batch and streaming pipelines in Pyth
 
 ## Experience
 
-### Brightcart Grocery (fictional), Senior Data Engineer, 2021 to present
+### Example Grocery Co. (fictional), Senior Data Engineer, 2021 to present
 - Own the order and inventory pipelines: Kafka, Spark Structured Streaming on AWS EMR, S3 and Snowflake.
 - Moved the inventory feed from nightly batch to streaming, cutting data freshness from 24 hours to 5 minutes.
 - Rebuilt the warehouse models in dbt and cut Snowflake spend by 40%.
