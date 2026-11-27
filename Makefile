@@ -3,6 +3,8 @@ PY ?= python3
 NOTES ?= sample_notes
 export FITCHECK_NOTES = $(NOTES)
 
+
+.PHONY: go-build go-test go-eval go-serve go-interview
 .PHONY: check demo demo-cli serve ingest eval eval-live eval-fit eval-dataset eval-experiment test
 
 demo:            ## open the two-job interview page (no key = mock mode)
@@ -37,3 +39,19 @@ eval-experiment: ## run the fit-verdict experiment in LangSmith, e.g. ARGS="--mo
 
 test:            ## offline unit tests (always use the sample notes)
 	FITCHECK_NOTES=sample_notes $(PY) -m unittest discover -s tests -t .
+
+# Go port (see GO.md). Same notes, same env vars.
+go-build:        ## build build/fitcheck
+	go build -o build/fitcheck ./cmd/fitcheck
+
+go-test:         ## Go unit tests (offline, sample notes)
+	ANTHROPIC_API_KEY= go test ./...
+
+go-eval: go-build ## retrieval evals with the Go agent
+	./build/fitcheck eval
+
+go-serve: go-build ## run the Go candidate agent (A2A) on :8787
+	./build/fitcheck serve
+
+go-interview: go-build ## scripted panel interviews both jobs over A2A
+	./build/fitcheck interview both

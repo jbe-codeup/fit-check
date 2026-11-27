@@ -21,6 +21,8 @@ The repo ships with a fictional sample candidate (its name is the one line in `s
 
 ## Run it
 
+There's also a Go port of the candidate agent, A2A server, evals and scripted panel: see [GO.md](GO.md).
+
 Python 3.10+ is enough for mock mode. There's nothing to install and no key.
 
 ```bash
