@@ -1,4 +1,4 @@
-// Command fitcheck: fitcheck <ingest|ask|check|eval|serve|interview> ...
+// Command fitcheck: fitcheck <ingest|ask|check|eval|serve|api|interview> ...
 //
 // The Go port of `python -m fitcheck`. Run from the repo root (or anywhere
 // below it); paths resolve relative to the folder holding go.mod.
@@ -21,6 +21,7 @@ import (
 
 	"github.com/jbe-codeup/fit-check/internal/a2a"
 	"github.com/jbe-codeup/fit-check/internal/answer"
+	"github.com/jbe-codeup/fit-check/internal/api"
 	"github.com/jbe-codeup/fit-check/internal/config"
 	"github.com/jbe-codeup/fit-check/internal/evals"
 	"github.com/jbe-codeup/fit-check/internal/llm"
@@ -35,7 +36,8 @@ commands:
   ask "<question>"    ask one question  [--json] [--dry-run]
   check               check that ANTHROPIC_API_KEY and the model work for live mode
   eval                run the retrieval eval set  [--generate] [--questions file]
-  serve               run the candidate agent (A2A)  [--port 8787]
+  serve               run the candidate agent (A2A protocol)  [--port 8787]
+  api                 run the REST API server  [--port 8080]
   interview [job]     scripted panel interviews the candidate agent over A2A
                       job: fit | notfit | both (default both)  [--url URL] [--agent-port 8787]
 `
@@ -135,6 +137,15 @@ func run(ctx context.Context, cmd string, args []string) error {
 		}
 		return serve(ctx, cfg, a, *port)
 
+	case "api":
+		port := fs.Int("port", 8080, "port")
+		fs.Parse(args)
+		a, err := newAgent(cfg, cand, true)
+		if err != nil {
+			return err
+		}
+		return serveAPI(ctx, cfg, a, *port)
+
 	case "interview":
 		url := fs.String("url", "", "candidate agent A2A base URL (default: start one locally)")
 		agentPort := fs.Int("agent-port", 8787, "port for the local candidate agent")
@@ -214,6 +225,34 @@ func serve(ctx context.Context, cfg config.Config, a *answer.Agent, port int) er
 	}
 	fmt.Printf("Candidate agent for %s on http://%s  [%s]\n", a.Candidate.Name, addr, mode)
 	fmt.Printf("Agent card: http://%s/.well-known/agent-card.json\n", addr)
+	go func() {
+		<-ctx.Done()
+		shut, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		srv.Shutdown(shut)
+	}()
+	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
+}
+
+func serveAPI(ctx context.Context, cfg config.Config, a *answer.Agent, port int) error {
+	addr := fmt.Sprintf("127.0.0.1:%d", port)
+	srv := &http.Server{
+		Addr:              addr,
+		Handler:           api.New(a, cfg),
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+	mode := "no-key mode (quotes the notes, no model call)"
+	if a.LLM != nil {
+		mode = "Claude " + cfg.Model
+	}
+	fmt.Printf("REST API server for %s on http://%s  [%s]\n", a.Candidate.Name, addr, mode)
+	fmt.Printf("  Health:    http://%s/api/health\n", addr)
+	fmt.Printf("  Candidate: http://%s/api/candidate\n", addr)
+	fmt.Printf("  Search:    http://%s/api/search?q=lambda\n", addr)
+	fmt.Printf("  Ask:       POST http://%s/api/ask\n", addr)
 	go func() {
 		<-ctx.Done()
 		shut, cancel := context.WithTimeout(context.Background(), 5*time.Second)

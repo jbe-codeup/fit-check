@@ -7,23 +7,25 @@ It reads the same notes, `candidate.json`, `demo/jobs.json`, `evals/questions.js
 make go-test                 # offline unit tests
 make go-eval                 # retrieval evals (22/22 on the sample notes, same scores as Python)
 make go-serve                # candidate agent over A2A on :8787
+make go-api                  # candidate agent REST API on :8080
 make go-interview            # scripted panel interviews Job 1 and Job 2 over A2A
 ./build/fitcheck ask --dry-run "Has the candidate mentored engineers?"
 ```
 
-With `ANTHROPIC_API_KEY` set (shell or `.env`), `ask`, `serve` and `interview` call Claude.
+With `ANTHROPIC_API_KEY` set (shell or `.env`), `ask`, `serve`, `api` and `interview` call Claude.
 Set `ANTHROPIC_API_KEY=` (empty) to force no-key mode even when `.env` has a key.
 
 ## Layout
 
 | Path | What it is | Python original |
 |---|---|---|
-| `cmd/fitcheck` | CLI: `ingest`, `ask`, `check`, `eval`, `serve`, `interview` | `fitcheck/__main__.py` |
+| `cmd/fitcheck` | CLI: `ingest`, `ask`, `check`, `eval`, `serve`, `api`, `interview` | `fitcheck/__main__.py` |
 | `internal/config` | env vars, `.env`, `candidate.json` | `fitcheck/config.py` |
 | `internal/retrieval` | heading chunker, TF-IDF index, search | `fitcheck/retrieval.py` |
 | `internal/answer` | sensitive-topic rule, IDK and gap replies, extractive quotes, Claude answers with citations | `fitcheck/answer.py` |
 | `internal/llm` | minimal Messages API client with structured outputs, key check, redacted logs | `fitcheck/llm.py` |
 | `internal/a2a` | A2A JSON-RPC server (card, `message/send`, auth, rate limit, log, Lambda adapter) and client | `fitcheck/a2a.py` |
+| `internal/api` | Extensible REST HTTP API server (`/api/health`, `/api/candidate`, `/api/ask`, `/api/search`) | `demo/server.py` (part) |
 | `internal/evals` | retrieval eval runner, optional `--generate` | `evals/run_evals.py` |
 | `internal/panel` | scripted interview panel and rule verdict | `demo/recruiter.py` (part) |
 
