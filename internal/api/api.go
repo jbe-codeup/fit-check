@@ -13,22 +13,26 @@ import (
 
 	"github.com/jbe-codeup/fit-check/internal/answer"
 	"github.com/jbe-codeup/fit-check/internal/config"
+	"github.com/jbe-codeup/fit-check/internal/matching"
+	"github.com/jbe-codeup/fit-check/internal/panel"
 	"github.com/jbe-codeup/fit-check/internal/retrieval"
 )
 
 // Server is the HTTP REST API server wrapping the candidate agent.
 type Server struct {
-	Agent  *answer.Agent
-	Config config.Config
-	mux    *http.ServeMux
+	Agent   *answer.Agent
+	Config  config.Config
+	Matcher matching.Matcher
+	mux     *http.ServeMux
 }
 
 // New constructs and registers routes for a new REST API Server.
 func New(agent *answer.Agent, cfg config.Config) *Server {
 	s := &Server{
-		Agent:  agent,
-		Config: cfg,
-		mux:    http.NewServeMux(),
+		Agent:   agent,
+		Config:  cfg,
+		Matcher: matching.NewBaselineMatcher(),
+		mux:     http.NewServeMux(),
 	}
 	s.registerRoutes()
 	return s
@@ -47,6 +51,10 @@ func (s *Server) registerRoutes() {
 
 	// Career Q&A
 	s.mux.HandleFunc("POST /api/ask", s.handleAsk)
+
+	// Candidate-Job Matching & Benchmark
+	s.mux.HandleFunc("POST /api/match", s.handleMatch)
+	s.mux.HandleFunc("GET /api/benchmark", s.handleBenchmark)
 
 	// =========================================================================
 	// Add your new custom API endpoints here:
@@ -167,6 +175,52 @@ func (s *Server) handleNotes(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// handleMatch evaluates candidate fit against a provided job.
+func (s *Server) handleMatch(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Job matching.Job `json:"job"`
+	}
+	if err := readJSON(r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body: "+err.Error())
+		return
+	}
+
+	// Prepare candidate profile from loaded agent notes
+	var fullText strings.Builder
+	var chunks []retrieval.Chunk
+	if s.Agent.Retriever != nil {
+		chunks = s.Agent.Retriever.Chunks
+		for _, c := range chunks {
+			fullText.WriteString(c.Text)
+			fullText.WriteString("\n\n")
+		}
+	}
+
+	cand := matching.Candidate{
+		ID:       s.Agent.Candidate.Name,
+		Name:     s.Agent.Candidate.Name,
+		Role:     s.Agent.Candidate.Role,
+		NotesDir: s.Config.NotesDir,
+		Chunks:   chunks,
+		FullText: fullText.String(),
+	}
+
+	result := s.Matcher.Match(cand, req.Job)
+	writeJSON(w, http.StatusOK, result)
+}
+
+// handleBenchmark runs the evaluation benchmark over the 25 ground-truth pairs.
+func (s *Server) handleBenchmark(w http.ResponseWriter, r *http.Request) {
+	bench, err := matching.LoadBenchmark(s.Config.Root)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to load benchmark: "+err.Error())
+		return
+	}
+
+	report := bench.Run(s.Matcher)
+	writeJSON(w, http.StatusOK, report)
+}
+
 // -----------------------------------------------------------------------------
 // JSON Serialization Helpers
 // -----------------------------------------------------------------------------
@@ -201,5 +255,5 @@ func readJSON(r *http.Request, dst any) error {
 	return nil
 }
 
-// Ensure unused import check for retrieval is satisfied.
-var _ = retrieval.BuildIndex
+// Ensure unused import check for panel is satisfied.
+var _ = panel.Panel

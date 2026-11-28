@@ -1,4 +1,4 @@
-// Command fitcheck: fitcheck <ingest|ask|check|eval|serve|api|interview> ...
+// Command fitcheck: fitcheck <ingest|ask|check|eval|serve|api|match-bench|interview> ...
 //
 // The Go port of `python -m fitcheck`. Run from the repo root (or anywhere
 // below it); paths resolve relative to the folder holding go.mod.
@@ -25,6 +25,7 @@ import (
 	"github.com/jbe-codeup/fit-check/internal/config"
 	"github.com/jbe-codeup/fit-check/internal/evals"
 	"github.com/jbe-codeup/fit-check/internal/llm"
+	"github.com/jbe-codeup/fit-check/internal/matching"
 	"github.com/jbe-codeup/fit-check/internal/panel"
 	"github.com/jbe-codeup/fit-check/internal/retrieval"
 )
@@ -38,6 +39,7 @@ commands:
   eval                run the retrieval eval set  [--generate] [--questions file]
   serve               run the candidate agent (A2A protocol)  [--port 8787]
   api                 run the REST API server  [--port 8080]
+  match-bench         run candidate-job matching algorithm benchmark (evals/fit/pairs.json)
   interview [job]     scripted panel interviews the candidate agent over A2A
                       job: fit | notfit | both (default both)  [--url URL] [--agent-port 8787]
 `
@@ -145,6 +147,17 @@ func run(ctx context.Context, cmd string, args []string) error {
 			return err
 		}
 		return serveAPI(ctx, cfg, a, *port)
+
+	case "match-bench":
+		fs.Parse(args)
+		bench, err := matching.LoadBenchmark(cfg.Root)
+		if err != nil {
+			return err
+		}
+		matcher := matching.NewBaselineMatcher()
+		report := bench.Run(matcher)
+		report.PrintReport(os.Stdout)
+		return nil
 
 	case "interview":
 		url := fs.String("url", "", "candidate agent A2A base URL (default: start one locally)")

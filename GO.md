@@ -6,6 +6,7 @@ It reads the same notes, `candidate.json`, `demo/jobs.json`, `evals/questions.js
 ```bash
 make go-test                 # offline unit tests
 make go-eval                 # retrieval evals (22/22 on the sample notes, same scores as Python)
+make go-match-bench          # candidate-job matching benchmark (25 labeled pairs across 3 candidates)
 make go-serve                # candidate agent over A2A on :8787
 make go-api                  # candidate agent REST API on :8080
 make go-interview            # scripted panel interviews Job 1 and Job 2 over A2A
@@ -19,13 +20,14 @@ Set `ANTHROPIC_API_KEY=` (empty) to force no-key mode even when `.env` has a key
 
 | Path | What it is | Python original |
 |---|---|---|
-| `cmd/fitcheck` | CLI: `ingest`, `ask`, `check`, `eval`, `serve`, `api`, `interview` | `fitcheck/__main__.py` |
+| `cmd/fitcheck` | CLI: `ingest`, `ask`, `check`, `eval`, `serve`, `api`, `match-bench`, `interview` | `fitcheck/__main__.py` |
 | `internal/config` | env vars, `.env`, `candidate.json` | `fitcheck/config.py` |
 | `internal/retrieval` | heading chunker, TF-IDF index, search | `fitcheck/retrieval.py` |
 | `internal/answer` | sensitive-topic rule, IDK and gap replies, extractive quotes, Claude answers with citations | `fitcheck/answer.py` |
 | `internal/llm` | minimal Messages API client with structured outputs, key check, redacted logs | `fitcheck/llm.py` |
 | `internal/a2a` | A2A JSON-RPC server (card, `message/send`, auth, rate limit, log, Lambda adapter) and client | `fitcheck/a2a.py` |
-| `internal/api` | Extensible REST HTTP API server (`/api/health`, `/api/candidate`, `/api/ask`, `/api/search`) | `demo/server.py` (part) |
+| `internal/api` | Extensible REST HTTP API server (`/api/health`, `/api/candidate`, `/api/ask`, `/api/search`, `/api/match`, `/api/benchmark`) | `demo/server.py` (part) |
+| `internal/matching` | Candidate-job matching algorithms, `Matcher` interface, baseline implementation, ranking and 25-pair benchmark harness | `evals/fit/` & `evals/fit_pipeline.py` |
 | `internal/evals` | retrieval eval runner, optional `--generate` | `evals/run_evals.py` |
 | `internal/panel` | scripted interview panel and rule verdict | `demo/recruiter.py` (part) |
 

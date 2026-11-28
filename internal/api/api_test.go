@@ -10,12 +10,15 @@ import (
 
 	"github.com/jbe-codeup/fit-check/internal/answer"
 	"github.com/jbe-codeup/fit-check/internal/config"
+	"github.com/jbe-codeup/fit-check/internal/matching"
 )
 
 func newTestAPI(t *testing.T) *Server {
 	t.Helper()
-	notes, _ := filepath.Abs("../../sample_notes")
+	root, _ := filepath.Abs("../..")
+	notes := filepath.Join(root, "sample_notes")
 	cfg := config.Config{
+		Root:      root,
 		NotesDir:  notes,
 		Index:     filepath.Join(t.TempDir(), "index.json"),
 		Threshold: 0.10,
@@ -118,5 +121,41 @@ func TestSearchAndNotesEndpoints(t *testing.T) {
 	srv.ServeHTTP(wNotes, reqNotes)
 	if wNotes.Code != http.StatusOK {
 		t.Fatalf("notes: expected status 200, got %d", wNotes.Code)
+	}
+}
+
+func TestMatchAndBenchmarkEndpoints(t *testing.T) {
+	srv := newTestAPI(t)
+
+	// 1. Match endpoint
+	matchPayload := []byte(`{
+		"job": {
+			"title": "Principal Backend Engineer",
+			"questions": [
+				{"q": "Go experience?", "requirement": "Go and Python", "must": true}
+			]
+		}
+	}`)
+	reqMatch := httptest.NewRequest(http.MethodPost, "/api/match", bytes.NewReader(matchPayload))
+	wMatch := httptest.NewRecorder()
+	srv.ServeHTTP(wMatch, reqMatch)
+	if wMatch.Code != http.StatusOK {
+		t.Fatalf("expected match status 200, got %d: %s", wMatch.Code, wMatch.Body.String())
+	}
+
+	var matchRes matching.MatchResult
+	if err := json.Unmarshal(wMatch.Body.Bytes(), &matchRes); err != nil {
+		t.Fatal(err)
+	}
+	if matchRes.Verdict != matching.VerdictFit {
+		t.Errorf("expected verdict 'Fit', got %s", matchRes.Verdict)
+	}
+
+	// 2. Benchmark endpoint
+	reqBench := httptest.NewRequest(http.MethodGet, "/api/benchmark", nil)
+	wBench := httptest.NewRecorder()
+	srv.ServeHTTP(wBench, reqBench)
+	if wBench.Code != http.StatusOK {
+		t.Fatalf("expected benchmark status 200, got %d: %s", wBench.Code, wBench.Body.String())
 	}
 }

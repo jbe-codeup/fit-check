@@ -4,7 +4,7 @@ NOTES ?= sample_notes
 export FITCHECK_NOTES = $(NOTES)
 
 
-.PHONY: go-build go-test go-eval go-serve go-api go-interview
+.PHONY: go-build go-test go-eval go-serve go-api go-match-bench go-interview
 .PHONY: check demo demo-cli serve ingest eval eval-live eval-fit eval-dataset eval-experiment test
 
 demo:            ## open the two-job interview page (no key = mock mode)
@@ -55,6 +55,9 @@ go-serve: go-build ## run the Go candidate agent (A2A) on :8787
 
 go-api: go-build ## run the REST API server on :8080
 	./build/fitcheck api
+
+go-match-bench: go-build ## run candidate-job matching benchmark (25 pairs)
+	./build/fitcheck match-bench
 
 go-interview: go-build ## scripted panel interviews both jobs over A2A
 	./build/fitcheck interview both
