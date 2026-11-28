@@ -4,7 +4,7 @@
 // defaults to the fictional sample candidate in sample_notes/. The folder may hold
 // a candidate.json:
 //
-//	{"name": "...", "pronoun": "he|she|they", "role": "...", "contact": "reach out to ... on LinkedIn",
+//	{"name": "...", "pronoun": "he|she|they", "role": "...", "contact": "reach out to ... directly",
 //	 "questions_for_role": ["What does on-call look like for this team?"]}
 package config
 
