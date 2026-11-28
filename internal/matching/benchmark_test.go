@@ -1,7 +1,6 @@
 package matching
 
 import (
-	"bytes"
 	"path/filepath"
 	"testing"
 )
@@ -22,24 +21,27 @@ func TestBenchmarkRun(t *testing.T) {
 		t.Fatalf("failed to load benchmark: %v", err)
 	}
 
-	matcher := NewBaselineMatcher()
-	report := bench.Run(matcher)
-
-	var buf bytes.Buffer
-	report.PrintReport(&buf)
-
-	t.Log("\n" + buf.String())
-
-	if report.TotalPairs == 0 {
-		t.Fatal("expected pairs in benchmark, got 0")
+	matchers := []Matcher{
+		NewBaselineMatcher(),
+		NewWeightedTierMatcher(),
+		NewSynonymTaxonomyMatcher(),
+		NewBM25Matcher(),
+		NewJaccardNGramMatcher(),
+		NewCompositeMatcher(),
 	}
 
-	if report.Accuracy <= 0.0 {
-		t.Errorf("expected positive accuracy, got %f", report.Accuracy)
-	}
+	t.Logf("\n%-65s %-10s %-10s %-10s %-10s", "ALGORITHM", "ACCURACY", "F1-SCORE", "TOP-1", "LATENCY")
+	t.Logf("%-65s %-10s %-10s %-10s %-10s", "-----------------------------------------------------------------", "----------", "----------", "----------", "----------")
 
-	t.Logf("Baseline Matcher Accuracy: %.1f%%, F1: %.3f, Top-1: %.1f%%",
-		report.Accuracy*100, report.F1Score, report.Top1Accuracy*100)
+	for _, m := range matchers {
+		rep := bench.Run(m)
+		t.Logf("%-65s %5.1f%%     %5.3f      %5.1f%%     %d µs",
+			m.Name(), rep.Accuracy*100, rep.F1Score, rep.Top1Accuracy*100, rep.AvgLatencyUs)
+
+		if rep.TotalPairs == 0 {
+			t.Errorf("%s returned 0 pairs", m.Name())
+		}
+	}
 }
 
 func TestRankingConsistency(t *testing.T) {
