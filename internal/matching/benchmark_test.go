@@ -21,13 +21,11 @@ func TestBenchmarkRun(t *testing.T) {
 		t.Fatalf("failed to load benchmark: %v", err)
 	}
 
+	// 3 core matching algorithms
 	matchers := []Matcher{
-		NewBaselineMatcher(),
 		NewWeightedTierMatcher(),
 		NewSynonymTaxonomyMatcher(),
 		NewBM25Matcher(),
-		NewJaccardNGramMatcher(),
-		NewCompositeMatcher(),
 	}
 
 	t.Logf("\n%-65s %-10s %-10s %-10s %-10s", "ALGORITHM", "ACCURACY", "F1-SCORE", "TOP-1", "LATENCY")
@@ -61,7 +59,7 @@ func TestRankingConsistency(t *testing.T) {
 		jobsList = append(jobsList, j)
 	}
 
-	matcher := NewBaselineMatcher()
+	matcher := NewWeightedTierMatcher()
 	ranked := matcher.RankJobs(cand, jobsList)
 
 	if len(ranked) != len(jobsList) {
@@ -91,7 +89,7 @@ func BenchmarkMatchSingle(b *testing.B) {
 
 	cand := bench.Candidates["sample-candidate"]
 	job := bench.Jobs["principal-backend-go"]
-	matcher := NewBaselineMatcher()
+	matcher := NewWeightedTierMatcher()
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
@@ -112,7 +110,7 @@ func BenchmarkRankJobs(b *testing.B) {
 		jobsList = append(jobsList, j)
 	}
 
-	matcher := NewBaselineMatcher()
+	matcher := NewWeightedTierMatcher()
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
@@ -127,7 +125,7 @@ func BenchmarkFullDatasetEvaluation(b *testing.B) {
 		b.Fatalf("failed to load benchmark: %v", err)
 	}
 
-	matcher := NewBaselineMatcher()
+	matcher := NewWeightedTierMatcher()
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {

@@ -1,17 +1,16 @@
-// Package matching contains multiple algorithmic strategies for candidate-to-job matching.
-// You can use these implementations to build benchmarks, comparisons, and live tests.
+// Package matching contains 3 core algorithmic strategies for candidate-to-job matching.
+// Designed for clean testing, benchmarking, and demonstration during coding sessions.
 package matching
 
 import (
 	"fmt"
 	"math"
-	"regexp"
 	"strings"
 	"unicode"
 )
 
 // -----------------------------------------------------------------------------
-// 1. Weighted Tier Matcher (Hard Gating on Must-Haves + Nice-to-Have Bonus)
+// 1. WeightedTierMatcher (Rule-Based Must-Have Gating + Nice-to-Have Bonus)
 // -----------------------------------------------------------------------------
 
 // WeightedTierMatcher enforces a hard gate on must-haves: if any required skill
@@ -31,7 +30,7 @@ func NewWeightedTierMatcher() *WeightedTierMatcher {
 }
 
 func (m *WeightedTierMatcher) Name() string {
-	return "Weighted Tier Matcher (Must-Have Gate + Nice-To-Have Bonus)"
+	return "WeightedTierMatcher (Must-Have Gate + Nice-To-Have Bonus)"
 }
 
 func (m *WeightedTierMatcher) RankJobs(candidate Candidate, jobs []Job) []JobRank {
@@ -110,7 +109,7 @@ func (m *WeightedTierMatcher) Match(candidate Candidate, job Job) MatchResult {
 }
 
 // -----------------------------------------------------------------------------
-// 2. Skill Taxonomy & Synonym Graph Matcher (Semantic Alias Expansion)
+// 2. SynonymTaxonomyMatcher (Semantic Graph & Alias Normalization)
 // -----------------------------------------------------------------------------
 
 // SkillTaxonomy defines canonical skill sets and their common aliases/synonyms.
@@ -140,7 +139,7 @@ func NewSynonymTaxonomyMatcher() *SynonymTaxonomyMatcher {
 }
 
 func (m *SynonymTaxonomyMatcher) Name() string {
-	return "Skill Taxonomy & Synonym Graph Matcher"
+	return "SynonymTaxonomyMatcher (Skill Taxonomy & Synonym Graph)"
 }
 
 func (m *SynonymTaxonomyMatcher) RankJobs(candidate Candidate, jobs []Job) []JobRank {
@@ -240,7 +239,7 @@ func (m *SynonymTaxonomyMatcher) extractCandidateSkills(fullText string) map[str
 }
 
 // -----------------------------------------------------------------------------
-// 3. BM25 Probabilistic Retrieval Matcher (Term Saturation & Length Normalization)
+// 3. BM25Matcher (Probabilistic Term Saturation & Length Normalization)
 // -----------------------------------------------------------------------------
 
 // BM25Matcher scores match relevance using the BM25 probabilistic ranking model.
@@ -256,7 +255,7 @@ func NewBM25Matcher() *BM25Matcher {
 }
 
 func (m *BM25Matcher) Name() string {
-	return "BM25 Probabilistic Relevance Matcher"
+	return "BM25Matcher (Probabilistic Relevance & Length Normalization)"
 }
 
 func (m *BM25Matcher) RankJobs(candidate Candidate, jobs []Job) []JobRank {
@@ -272,7 +271,6 @@ func (m *BM25Matcher) Match(candidate Candidate, job Job) MatchResult {
 		return MatchResult{Score: 0.0, Verdict: VerdictNotAFit, Confidence: 0.5}
 	}
 
-	// Compute average chunk length
 	totalLen := 0
 	for _, c := range candidate.Chunks {
 		totalLen += len(tokenize(c.Text))
@@ -293,7 +291,6 @@ func (m *BM25Matcher) Match(candidate Candidate, job Job) MatchResult {
 		queryTerms := tokenize(q.Requirement)
 		bestScore := 0.0
 
-		// Find best chunk match via BM25
 		for _, c := range candidate.Chunks {
 			tokens := tokenize(c.Text)
 			docLen := float64(len(tokens))
@@ -307,7 +304,6 @@ func (m *BM25Matcher) Match(candidate Candidate, job Job) MatchResult {
 			for _, qt := range queryTerms {
 				tf := float64(tfMap[qt])
 				if tf > 0 {
-					// Approximate IDF for candidate notes
 					idf := math.Log(1.0 + float64(len(candidate.Chunks))/1.0)
 					num := tf * (m.K1 + 1.0)
 					den := tf + m.K1*(1.0-m.B+m.B*(docLen/avgDocLen))
@@ -320,7 +316,6 @@ func (m *BM25Matcher) Match(candidate Candidate, job Job) MatchResult {
 			}
 		}
 
-		// Threshold for BM25 satisfaction
 		if bestScore >= 1.5 {
 			matched = append(matched, q.Requirement)
 			if q.Must {
@@ -354,171 +349,6 @@ func (m *BM25Matcher) Match(candidate Candidate, job Job) MatchResult {
 }
 
 // -----------------------------------------------------------------------------
-// 4. Character 3-Gram Jaccard Matcher (Fuzzy Typo & Inflection Tolerance)
-// -----------------------------------------------------------------------------
-
-// JaccardNGramMatcher calculates character 3-gram set intersection over union.
-type JaccardNGramMatcher struct {
-	BaseMatcher
-	Threshold float64 // Jaccard similarity threshold (e.g. 0.25)
-}
-
-// NewJaccardNGramMatcher creates a fuzzy n-gram matcher.
-func NewJaccardNGramMatcher() *JaccardNGramMatcher {
-	return &JaccardNGramMatcher{Threshold: 0.20}
-}
-
-func (m *JaccardNGramMatcher) Name() string {
-	return "Character 3-Gram Fuzzy Jaccard Matcher"
-}
-
-func (m *JaccardNGramMatcher) RankJobs(candidate Candidate, jobs []Job) []JobRank {
-	return RankJobsDefault(m, candidate, jobs)
-}
-
-func (m *JaccardNGramMatcher) RankCandidates(job Job, candidates []Candidate) []CandidateRank {
-	return RankCandidatesDefault(m, job, candidates)
-}
-
-func (m *JaccardNGramMatcher) Match(candidate Candidate, job Job) MatchResult {
-	if len(job.Questions) == 0 {
-		return MatchResult{Score: 0.5, Verdict: VerdictBorder}
-	}
-
-	mustTotal, mustMet := 0, 0
-	var matched, missing []string
-
-	for _, q := range job.Questions {
-		if q.Must {
-			mustTotal++
-		}
-
-		qGrams := makeTrigrams(q.Requirement)
-		bestSim := 0.0
-
-		for _, c := range candidate.Chunks {
-			cGrams := makeTrigrams(c.Text)
-			sim := jaccardSimilarity(qGrams, cGrams)
-			if sim > bestSim {
-				bestSim = sim
-			}
-		}
-
-		if bestSim >= m.Threshold {
-			matched = append(matched, q.Requirement)
-			if q.Must {
-				mustMet++
-			}
-		} else {
-			missing = append(missing, q.Requirement)
-		}
-	}
-
-	score := 0.0
-	if mustTotal > 0 {
-		score = float64(mustMet) / float64(mustTotal)
-	}
-
-	verdict := VerdictNotAFit
-	if mustTotal > 0 && mustMet == mustTotal {
-		verdict = VerdictFit
-	}
-
-	return MatchResult{
-		Score:          score,
-		Verdict:        verdict,
-		Confidence:     0.80,
-		MustHavesMet:   mustMet,
-		MustHavesTotal: mustTotal,
-		MatchedSkills:  matched,
-		MissingSkills:  missing,
-		Rationale:      fmt.Sprintf("3-Gram Jaccard match: %d/%d requirements satisfied fuzzy threshold.", mustMet, mustTotal),
-	}
-}
-
-// -----------------------------------------------------------------------------
-// 5. Composite Multi-Factor Matcher (Domain + Requirements + Evidence Depth)
-// -----------------------------------------------------------------------------
-
-// CompositeMatcher blends domain title alignment, requirement coverage,
-// and evidence depth (presence of concrete metrics/numbers in notes).
-type CompositeMatcher struct {
-	BaseMatcher
-}
-
-// NewCompositeMatcher builds a multi-factor matcher.
-func NewCompositeMatcher() *CompositeMatcher {
-	return &CompositeMatcher{}
-}
-
-func (m *CompositeMatcher) Name() string {
-	return "Composite Multi-Factor Matcher (Domain + Reqs + Metrics Depth)"
-}
-
-func (m *CompositeMatcher) RankJobs(candidate Candidate, jobs []Job) []JobRank {
-	return RankJobsDefault(m, candidate, jobs)
-}
-
-func (m *CompositeMatcher) RankCandidates(job Job, candidates []Candidate) []CandidateRank {
-	return RankCandidatesDefault(m, job, candidates)
-}
-
-var numberRegex = regexp.MustCompile(`\b\d+(?:\.\d+)?%?|\bp99\b|\bms\b|\bseconds?\b|\bmillion\b|\bthousand\b`)
-
-func (m *CompositeMatcher) Match(candidate Candidate, job Job) MatchResult {
-	// Factor 1: Domain/Title Alignment (20%)
-	titleScore := domainAlignment(candidate.Role, job.Title)
-
-	// Factor 2: Must-Have Requirement Coverage (60%)
-	mustTotal, mustMet := 0, 0
-	var matched, missing []string
-	fullTextLower := strings.ToLower(candidate.FullText)
-
-	for _, q := range job.Questions {
-		if q.Must {
-			mustTotal++
-		}
-		if matchesRequirement(fullTextLower, q.Requirement) {
-			matched = append(matched, q.Requirement)
-			if q.Must {
-				mustMet++
-			}
-		} else {
-			missing = append(missing, q.Requirement)
-		}
-	}
-	reqScore := 1.0
-	if mustTotal > 0 {
-		reqScore = float64(mustMet) / float64(mustTotal)
-	}
-
-	// Factor 3: Evidence Depth Metric (20%): presence of concrete production metrics
-	metricsCount := len(numberRegex.FindAllString(fullTextLower, -1))
-	depthScore := math.Min(1.0, float64(metricsCount)/10.0)
-
-	composite := (0.20 * titleScore) + (0.60 * reqScore) + (0.20 * depthScore)
-
-	verdict := VerdictNotAFit
-	if mustTotal > 0 && mustMet == mustTotal && titleScore >= 0.5 {
-		verdict = VerdictFit
-	}
-
-	return MatchResult{
-		Score:          composite,
-		Verdict:        verdict,
-		Confidence:     0.88,
-		MustHavesMet:   mustMet,
-		MustHavesTotal: mustTotal,
-		MatchedSkills:  matched,
-		MissingSkills:  missing,
-		Rationale: fmt.Sprintf(
-			"Composite breakdown: Domain=%.2f, Reqs=%.2f (%d/%d), MetricsDepth=%.2f. Final=%.2f",
-			titleScore, reqScore, mustMet, mustTotal, depthScore, composite,
-		),
-	}
-}
-
-// -----------------------------------------------------------------------------
 // Common Text Processing Utilities
 // -----------------------------------------------------------------------------
 
@@ -541,7 +371,6 @@ func containsWord(text, word string) bool {
 	if idx == -1 {
 		return false
 	}
-	// Check word boundaries
 	leftOk := idx == 0 || !unicode.IsLetter(rune(text[idx-1]))
 	rightIdx := idx + len(word)
 	rightOk := rightIdx == len(text) || !unicode.IsLetter(rune(text[rightIdx]))
@@ -556,47 +385,4 @@ func tokenize(s string) []string {
 		return ' '
 	}, s)
 	return strings.Fields(clean)
-}
-
-func makeTrigrams(s string) map[string]struct{} {
-	grams := make(map[string]struct{})
-	runes := []rune(strings.ToLower(s))
-	for i := 0; i+3 <= len(runes); i++ {
-		grams[string(runes[i:i+3])] = struct{}{}
-	}
-	return grams
-}
-
-func jaccardSimilarity(a, b map[string]struct{}) float64 {
-	if len(a) == 0 || len(b) == 0 {
-		return 0.0
-	}
-	intersection := 0
-	for k := range a {
-		if _, ok := b[k]; ok {
-			intersection++
-		}
-	}
-	union := len(a) + len(b) - intersection
-	if union == 0 {
-		return 0.0
-	}
-	return float64(intersection) / float64(union)
-}
-
-func domainAlignment(candRole, jobTitle string) float64 {
-	cLower := strings.ToLower(candRole)
-	jLower := strings.ToLower(jobTitle)
-
-	// Check strong domain mismatch
-	if strings.Contains(jLower, "ios") && !strings.Contains(cLower, "ios") && !strings.Contains(cLower, "mobile") {
-		return 0.2
-	}
-	if strings.Contains(jLower, "data") && !strings.Contains(cLower, "data") && !strings.Contains(cLower, "analytics") {
-		return 0.3
-	}
-	if strings.Contains(jLower, "backend") && strings.Contains(cLower, "backend") {
-		return 1.0
-	}
-	return 0.7
 }
