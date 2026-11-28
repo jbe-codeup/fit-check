@@ -11,63 +11,97 @@ import (
 	"time"
 )
 
-// Client talks to any A2A agent over JSON-RPC, the way a third-party
-// recruiting agent would. The interview panel uses it.
+// Client interacts with an A2A agent over JSON-RPC 2.0 (e.g. used by recruiter agents / panel).
 type Client struct {
 	BaseURL string
 	Token   string
 	HTTP    *http.Client
 }
 
-// NewClient returns a client for an agent's base URL.
+// NewClient creates a new A2A client targeting the given agent base URL.
 func NewClient(baseURL, token string) *Client {
-	return &Client{BaseURL: strings.TrimRight(baseURL, "/"), Token: token, HTTP: &http.Client{Timeout: 90 * time.Second}}
+	return &Client{
+		BaseURL: strings.TrimRight(baseURL, "/"),
+		Token:   token,
+		HTTP: &http.Client{
+			Timeout: 90 * time.Second,
+		},
+	}
 }
 
-// Card fetches the agent card.
+// Card fetches the agent's public discovery card (/.well-known/agent-card.json).
 func (c *Client) Card(ctx context.Context) (map[string]any, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.BaseURL+"/.well-known/agent-card.json", nil)
 	if err != nil {
 		return nil, err
 	}
+
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("unexpected status %d fetching agent card", resp.StatusCode)
+	}
+
 	var card map[string]any
 	if err := json.NewDecoder(resp.Body).Decode(&card); err != nil {
-		return nil, fmt.Errorf("agent card: %w", err)
+		return nil, fmt.Errorf("decode agent card: %w", err)
 	}
 	return card, nil
 }
 
-// Send sends one message/send with a text part and an optional data part
-// (for example {"intent": "ask_role"} or {"from": "eng"}) and returns the reply.
+// Send dispatches a message/send RPC call with text and optional data intent.
 func (c *Client) Send(ctx context.Context, text string, data map[string]any, contextID string) (*Message, error) {
 	parts := []Part{TextPart(text)}
 	if len(data) > 0 {
 		parts = append(parts, DataPart(data))
 	}
-	params, _ := json.Marshal(SendParams{Message: Message{
-		Role: "user", MessageID: newID(), ContextID: contextID, Parts: parts,
-	}})
-	body, _ := json.Marshal(Request{JSONRPC: "2.0", ID: newID(), Method: "message/send", Params: params})
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.BaseURL+"/", bytes.NewReader(body))
+	params, err := json.Marshal(SendParams{
+		Message: Message{
+			Role:      RoleUser,
+			MessageID: newUUID(),
+			ContextID: contextID,
+			Parts:     parts,
+		},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("marshal send params: %w", err)
+	}
+
+	reqBody, err := json.Marshal(Request{
+		JSONRPC: "2.0",
+		ID:      newUUID(),
+		Method:  MethodMessageSend,
+		Params:  params,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("marshal request: %w", err)
+	}
+
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, c.BaseURL+"/", bytes.NewReader(reqBody))
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("content-type", "application/json")
+	httpReq.Header.Set("Content-Type", "application/json")
 	if c.Token != "" {
-		req.Header.Set("Authorization", "Bearer "+c.Token)
+		httpReq.Header.Set("Authorization", "Bearer "+c.Token)
 	}
-	resp, err := c.HTTP.Do(req)
+
+	resp, err := c.HTTP.Do(httpReq)
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
-	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return nil, fmt.Errorf("read response body: %w", err)
+	}
+
 	var out Response
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return nil, fmt.Errorf("a2a reply (HTTP %d): %w", resp.StatusCode, err)
@@ -76,7 +110,8 @@ func (c *Client) Send(ctx context.Context, text string, data map[string]any, con
 		return nil, out.Error
 	}
 	if out.Result == nil {
-		return nil, fmt.Errorf("a2a reply (HTTP %d) has no result", resp.StatusCode)
+		return nil, fmt.Errorf("a2a reply (HTTP %d) missing result", resp.StatusCode)
 	}
+
 	return out.Result, nil
 }

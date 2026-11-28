@@ -1,22 +1,48 @@
-// Package a2a is the candidate agent as an A2A agent (Agent2Agent protocol,
-// JSON-RPC transport), plus a small client the interview panel uses.
+// Package a2a implements the candidate agent as an A2A agent (Agent2Agent protocol,
+// JSON-RPC 2.0 transport), along with a client for recruiter / panel agents.
 //
-//	GET  /.well-known/agent-card.json   the agent card other agents discover
-//	POST /                              JSON-RPC 2.0, method "message/send"
+// Endpoints:
 //
-// A message may carry a data part {"intent": ...}:
+//	GET  /.well-known/agent-card.json   Agent card discovery (protocolVersion 0.3.0)
+//	POST /                              JSON-RPC 2.0 endpoint (method "message/send")
+//	POST /a2a                           Alias for the JSON-RPC endpoint
+//	GET  /health                        Liveness / health check
 //
-//	(none)          a career question, answered from the notes with citations
-//	"ask_role"      the recruiter invites a question; the agent asks one about the role
-//	"role_answer"   the recruiter's answer to that question; the agent notes it for the candidate
+// Message data intents supported:
 //
-// The reply is an A2A Message with a text part (the answer) and a data part
-// (status, citations, disclosure), so a calling agent gets sources it can show.
+//	(none)          Standard career question, answered from indexed career notes.
+//	"ask_role"      Recruiter invites candidate questions; agent returns a question about the role.
+//	"role_answer"   Recruiter answers candidate question; agent records/notes the response.
 package a2a
 
 import "encoding/json"
 
-// Part is a text or data part. Older clients send "type" instead of "kind".
+// Standard JSON-RPC 2.0 error codes.
+const (
+	CodeParseError     = -32700
+	CodeInvalidRequest = -32600
+	CodeMethodNotFound = -32601
+	CodeInvalidParams  = -32602
+	CodeInternalError  = -32603
+
+	// A2A protocol-specific error codes.
+	CodeUnauthorized = -32001
+	CodeRateLimited  = -32002
+)
+
+// Standard JSON-RPC method names and intents.
+const (
+	MethodMessageSend = "message/send"
+
+	IntentAskRole    = "ask_role"
+	IntentRoleAnswer = "role_answer"
+
+	RoleUser  = "user"
+	RoleAgent = "agent"
+)
+
+// Part represents a text or data segment of an A2A message.
+// Compatible with both A2A "kind" (spec v0.3.0) and legacy "type" keys.
 type Part struct {
 	Kind string         `json:"kind,omitempty"`
 	Type string         `json:"type,omitempty"`
@@ -24,6 +50,7 @@ type Part struct {
 	Data map[string]any `json:"data,omitempty"`
 }
 
+// kind returns the resolved part type ("text" or "data").
 func (p Part) kind() string {
 	if p.Kind != "" {
 		return p.Kind
@@ -31,11 +58,17 @@ func (p Part) kind() string {
 	return p.Type
 }
 
-// TextPart and DataPart build parts.
-func TextPart(t string) Part         { return Part{Kind: "text", Text: t} }
-func DataPart(d map[string]any) Part { return Part{Kind: "data", Data: d} }
+// TextPart constructs a new text part.
+func TextPart(text string) Part {
+	return Part{Kind: "text", Text: text}
+}
 
-// Message is an A2A message.
+// DataPart constructs a new structured data part.
+func DataPart(data map[string]any) Part {
+	return Part{Kind: "data", Data: data}
+}
+
+// Message is an A2A protocol message.
 type Message struct {
 	Kind      string `json:"kind,omitempty"`
 	Role      string `json:"role"`
@@ -44,21 +77,21 @@ type Message struct {
 	Parts     []Part `json:"parts"`
 }
 
-// Text joins the text parts.
+// Text extracts and joins all text parts separated by a space.
 func (m Message) Text() string {
-	var s string
+	var out string
 	for _, p := range m.Parts {
 		if p.kind() == "text" && p.Text != "" {
-			if s != "" {
-				s += " "
+			if out != "" {
+				out += " "
 			}
-			s += p.Text
+			out += p.Text
 		}
 	}
-	return s
+	return out
 }
 
-// Data returns the first data part, or an empty map.
+// Data returns the first data payload map in parts, or an empty map if none.
 func (m Message) Data() map[string]any {
 	for _, p := range m.Parts {
 		if p.kind() == "data" && p.Data != nil {
@@ -76,12 +109,12 @@ type Request struct {
 	Params  json.RawMessage `json:"params,omitempty"`
 }
 
-// SendParams is the params of "message/send".
+// SendParams defines the parameters for the "message/send" method.
 type SendParams struct {
 	Message Message `json:"message"`
 }
 
-// Response is a JSON-RPC 2.0 response.
+// Response is a JSON-RPC 2.0 response wrapper.
 type Response struct {
 	JSONRPC string    `json:"jsonrpc"`
 	ID      any       `json:"id"`
@@ -89,14 +122,21 @@ type Response struct {
 	Error   *RPCError `json:"error,omitempty"`
 }
 
-// RPCError is a JSON-RPC error object.
+// RPCError is a standard JSON-RPC 2.0 error object.
 type RPCError struct {
 	Code    int    `json:"code"`
 	Message string `json:"message"`
 }
 
-func (e *RPCError) Error() string { return e.Message }
+func (e *RPCError) Error() string {
+	return e.Message
+}
 
+// rpcError constructs a standard JSON-RPC error response.
 func rpcError(id any, code int, msg string) Response {
-	return Response{JSONRPC: "2.0", ID: id, Error: &RPCError{Code: code, Message: msg}}
+	return Response{
+		JSONRPC: "2.0",
+		ID:      id,
+		Error:   &RPCError{Code: code, Message: msg},
+	}
 }

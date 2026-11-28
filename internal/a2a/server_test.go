@@ -86,3 +86,50 @@ func TestHTTPGuardsAndClient(t *testing.T) {
 		t.Fatal("third call in a minute should be rate limited")
 	}
 }
+
+func TestHandleLambda(t *testing.T) {
+	s := newTestServer(t, "", 30)
+	ctx := context.Background()
+
+	// 1. GET agent card via Lambda payload format 2.0
+	event := map[string]any{
+		"rawPath": "/.well-known/agent-card.json",
+		"requestContext": map[string]any{
+			"http": map[string]any{
+				"method":   "GET",
+				"sourceIp": "127.0.0.1",
+			},
+			"domainName": "agent.example.com",
+		},
+	}
+	res, err := s.HandleLambda(ctx, event)
+	if err != nil {
+		t.Fatalf("HandleLambda error: %v", err)
+	}
+	if code := res["statusCode"]; code != 200 {
+		t.Fatalf("expected status 200, got %v", code)
+	}
+
+	// 2. POST message/send via Lambda
+	params, _ := json.Marshal(SendParams{Message: Message{Role: "user", MessageID: "m1", Parts: []Part{TextPart("Has the candidate mentored junior engineers?")}}})
+	reqBody, _ := json.Marshal(Request{JSONRPC: "2.0", ID: "req-1", Method: "message/send", Params: params})
+
+	postEvent := map[string]any{
+		"rawPath": "/",
+		"requestContext": map[string]any{
+			"http": map[string]any{
+				"method":   "POST",
+				"sourceIp": "127.0.0.1",
+			},
+			"domainName": "agent.example.com",
+		},
+		"body": string(reqBody),
+	}
+	postRes, err := s.HandleLambda(ctx, postEvent)
+	if err != nil {
+		t.Fatalf("HandleLambda error: %v", err)
+	}
+	if code := postRes["statusCode"]; code != 200 {
+		t.Fatalf("expected status 200, got %v", code)
+	}
+}
